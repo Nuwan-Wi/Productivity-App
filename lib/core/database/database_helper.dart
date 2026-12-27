@@ -20,8 +20,9 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -68,7 +69,45 @@ class DatabaseHelper {
         ${DatabaseConstants.updatedAt} TEXT NOT NULL
       )
     ''');
+
+    // Expenses Table
+    await db.execute('''
+      CREATE TABLE expenses (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'paid',
+        date TEXT NOT NULL,
+        due_date TEXT,
+        notes TEXT,
+        is_recurring INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
+
+  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  if (oldVersion < 2) {
+    // Add expenses table
+    await db.execute('''
+      CREATE TABLE expenses (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'paid',
+        date TEXT NOT NULL,
+        due_date TEXT,
+        notes TEXT,
+        is_recurring INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+}
 
   Future close() async {
     final db = await instance.database;

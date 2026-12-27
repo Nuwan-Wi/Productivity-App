@@ -4,9 +4,12 @@ import '../../../features/grocery/presentation/providers/grocery_provider.dart';
 import '../../../features/tasks/presentation/providers/task_provider.dart';
 import '../../../features/wishlist/presentation/providers/wishlist_provider.dart';
 import '../providers/theme_provider.dart';
+import '../../../core/sync/services/sync_manager.dart';
+import '../../../features/sync/presentation/screens/sync_setup_screen.dart';
+import '../../../features/sync/presentation/widgets/sync_status_widget.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -16,6 +19,93 @@ class SettingsScreen extends StatelessWidget {
       ),
       body: ListView(
         children: [
+          // Sync Status Widget
+          const SyncStatusWidget(),
+          
+          const _SectionHeader(title: 'Cloud Sync'),
+          Consumer<SyncManager>(
+            builder: (context, syncManager, _) {
+              if (!syncManager.isSignedIn) {
+                return ListTile(
+                  leading: const Icon(Icons.cloud_upload),
+                  title: const Text('Enable Google Drive Sync'),
+                  subtitle: const Text('Backup your data to Google Drive'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SyncSetupScreen(),
+                      ),
+                    );
+                  },
+                );
+              }
+
+              return Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.sync),
+                    title: const Text('Sync Now'),
+                    subtitle: Text(
+                      syncManager.isSyncing
+                          ? 'Syncing...'
+                          : 'Manually sync your data',
+                    ),
+                    trailing: syncManager.isSyncing
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.cloud_sync),
+                    enabled: !syncManager.isSyncing,
+                    onTap: () => syncManager.syncNow(),
+                  ),
+                  // Add to your SettingsScreen
+                  ListTile(
+                    leading: const Icon(Icons.delete_forever, color: Colors.red),
+                    title: const Text('Clear Cloud Data'),
+                    subtitle: const Text('Delete synced data from Google Drive'),
+                    onTap: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Clear Cloud Data?'),
+                          content: const Text(
+                            'This will delete your synced data from Google Drive. '
+                            'Local data will remain safe. Next sync will upload fresh data.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              style: TextButton.styleFrom(foregroundColor: Colors.red),
+                              child: const Text('Clear'),
+                            ),
+                          ],
+                        ),
+                      );
+                      
+                      if (confirmed == true && context.mounted) {
+                        final syncManager = context.read<SyncManager>();
+                        await context.read<SyncManager>().deleteCloudData();
+
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Cloud data cleared. Sync again to upload.')),
+                        );
+                      }
+                    },
+                  )
+                ],
+              );
+            },
+          ),
+          
+          const Divider(),
           const _SectionHeader(title: 'Appearance'),
           Consumer<ThemeProvider>(
             builder: (context, themeProvider, _) {
@@ -51,13 +141,7 @@ class SettingsScreen extends StatelessWidget {
             leading: Icon(Icons.info),
             title: Text('App Version'),
             subtitle: Text('1.0.0'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.code),
-            title: const Text('Built with Flutter'),
-            subtitle: const Text('Clean Architecture & Provider'),
-            onTap: () {},
-          ),
+          ),          
           const Divider(),
           const _SectionHeader(title: 'Data'),
           ListTile(
@@ -137,6 +221,37 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _confirmSignOut(BuildContext context, SyncManager syncManager) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Disable Sync?'),
+        content: const Text(
+          'This will sign you out from Google Drive. Your local data will remain safe, but won\'t sync until you sign in again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await syncManager.signOut();
+              if (context.mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Sync disabled')),
+                );
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Sign Out'),
+          ),
+        ],
       ),
     );
   }

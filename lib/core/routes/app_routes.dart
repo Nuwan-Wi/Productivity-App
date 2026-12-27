@@ -6,6 +6,9 @@ import '../../features/tasks/presentation/screens/task_form_screen.dart';
 import '../../features/wishlist/presentation/screens/wishlist_list_screen.dart';
 import '../../features/wishlist/presentation/screens/wishlist_form_screen.dart';
 import '../../settings/presentation/screens/settings_screen.dart';
+import '../../features/sync/presentation/screens/sync_setup_screen.dart';
+import '../../features/finance/presentation/screens/finance_screen.dart';
+import '../../features/finance/presentation/screens/expense_form_screen.dart';
 
 class AppRoutes {
   static const String home = '/';
@@ -16,6 +19,9 @@ class AppRoutes {
   static const String grocery = '/grocery';
   static const String groceryForm = '/grocery/form';
   static const String mySettings = '/settings';
+  static const String syncSetup = '/sync-setup';
+  static const String finance = '/finance';
+  static const String expenseForm = '/finance/form';
 
   static Route generateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -44,6 +50,16 @@ class AppRoutes {
         );
       case mySettings:
         return MaterialPageRoute(builder: (_) => const SettingsScreen());
+      case syncSetup:
+        return MaterialPageRoute(builder: (_) => const SyncSetupScreen());
+      case finance:
+        return MaterialPageRoute(builder: (_) => const FinanceScreen());
+      
+      case expenseForm:
+        final args = settings.arguments as Map<String, dynamic>?;
+        return MaterialPageRoute(
+          builder: (_) => ExpenseFormScreen(expense: args?['expense']),
+        );
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(
