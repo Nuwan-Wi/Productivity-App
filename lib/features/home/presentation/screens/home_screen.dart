@@ -13,6 +13,7 @@ import '../../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../../wishlist/presentation/screens/wishlist_list_screen.dart';
 import '../widgets/fixed_dashboard_header.dart';
 import '../widgets/floating_bottom_nav.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -53,21 +54,44 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: isDark ? AppColors.gray950 : AppColors.gray50,
       extendBody: true,
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          _OverviewDashboard(onNavigateTab: _selectTab),
-          const FinanceScreen(),
-          const TasksListScreen(),
-          const GroceryListScreen(),
-          const WishlistListScreen(),
-        ],
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.985, end: 1.0).animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey<int>(_selectedIndex),
+          child: _buildTab(_selectedIndex),
+        ),
       ),
       bottomNavigationBar: FloatingBottomNav(
         selectedIndex: _selectedIndex,
         onTap: _selectTab,
       ),
     );
+  }
+
+  Widget _buildTab(int index) {
+    switch (index) {
+      case 0:
+        return _OverviewDashboard(onNavigateTab: _selectTab);
+      case 1:
+        return const FinanceScreen();
+      case 2:
+        return const TasksListScreen();
+      case 3:
+        return const GroceryListScreen();
+      case 4:
+        return const WishlistListScreen();
+      default:
+        return _OverviewDashboard(onNavigateTab: _selectTab);
+    }
   }
 }
 
@@ -627,9 +651,9 @@ class _QuickActionItem extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Expanded(
-      child: InkWell(
+      child: TapScale(
+        pressedScale: 0.90,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(

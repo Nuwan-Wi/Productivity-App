@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../shared/widgets/app_screen_background.dart';
+import '../../../../shared/widgets/form_widgets.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 import '../../domain/entities/expense.dart';
 import '../providers/finance_provider.dart';
-import '../../../../shared/widgets/custom_button.dart';
-import '../../../../shared/widgets/custom_text_field.dart';
 
 class ExpenseFormScreen extends StatefulWidget {
   final Expense? expense;
 
-  const ExpenseFormScreen({Key? key, this.expense}) : super(key: key);
+  const ExpenseFormScreen({super.key, this.expense});
 
   @override
   State<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
@@ -21,7 +24,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   final _amountController = TextEditingController();
   final _notesController = TextEditingController();
 
-  ExpenseCategory _selectedCategory = ExpenseCategory.other;
+  ExpenseCategory _selectedCategory = ExpenseCategory.bills;
   PaymentStatus _selectedStatus = PaymentStatus.paid;
   DateTime _selectedDate = DateTime.now();
   DateTime? _dueDate;
@@ -35,7 +38,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       _isEditing = true;
       final exp = widget.expense!;
       _titleController.text = exp.title;
-      _amountController.text = exp.amount.toString();
+      _amountController.text = exp.amount.toStringAsFixed(2);
       _notesController.text = exp.notes ?? '';
       _selectedCategory = exp.category;
       _selectedStatus = exp.status;
@@ -55,185 +58,222 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isPaid = _selectedStatus == PaymentStatus.paid;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Expense' : 'Add Expense'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Form(
-          key: _formKey,
+      backgroundColor: Colors.transparent,
+      body: AppScreenBackground(
+        child: SafeArea(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CustomTextField(
-                controller: _titleController,
-                label: 'Title',
-                hint: 'e.g., Electricity Bill, Groceries',
-                prefixIcon: Icons.title,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter a title';
-                  }
-                  return null;
-                },
+              FormTopHeader(
+                title: _isEditing ? 'Edit Expenses' : 'Add Expenses',
               ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _amountController,
-                label: 'Amount',
-                hint: '0.00',
-                prefixIcon: Icons.currency_rupee,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter an amount';
-                  }
-                  if (double.tryParse(value) == null) {
-                    return 'Please enter a valid amount';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<ExpenseCategory>(
-                value: _selectedCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  prefixIcon: Icon(Icons.category),
-                  border: OutlineInputBorder(),
-                ),
-                items: ExpenseCategory.values.map((category) {
-                  return DropdownMenuItem(
-                    value: category,
-                    child: Text(category.displayName),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _selectedCategory = value;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<PaymentStatus>(
-                value: _selectedStatus,
-                decoration: const InputDecoration(
-                  labelText: 'Status',
-                  prefixIcon: Icon(Icons.payment),
-                  border: OutlineInputBorder(),
-                ),
-                items: PaymentStatus.values.map((status) {
-                  return DropdownMenuItem(
-                    value: status,
-                    child: Row(
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          _getStatusIcon(status),
-                          size: 20,
-                          color: _getStatusColor(status),
+                        // Title *
+                        const FormFieldLabel(text: 'Title', requiredField: true),
+                        TextFormField(
+                          controller: _titleController,
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText: 'e.g. Office Supplies',
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter a title';
+                            }
+                            return null;
+                          },
                         ),
-                        const SizedBox(width: 8),
-                        Text(status.displayName),
+                        const SizedBox(height: 18),
+
+                        // Amount *
+                        const FormFieldLabel(
+                            text: 'Amount', requiredField: true),
+                        TextFormField(
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText: '0.00',
+                            prefixIcon: Padding(
+                              padding:
+                                  const EdgeInsets.only(left: 16, right: 10),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'LKR',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                      color: isDark
+                                          ? AppColors.gray400
+                                          : AppColors.gray500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter an amount';
+                            }
+                            if (double.tryParse(value.trim()) == null) {
+                              return 'Please enter a valid amount';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Category
+                        const FormFieldLabel(text: 'Category'),
+                        DropdownButtonFormField<ExpenseCategory>(
+                          initialValue: _selectedCategory,
+                          decoration: figmaInputDecoration(context),
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                          items: ExpenseCategory.values.map((category) {
+                            return DropdownMenuItem(
+                              value: category,
+                              child: Text(category.displayName),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _selectedCategory = value);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Status (Paid | To Pay)
+                        const FormFieldLabel(text: 'Status'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _StatusChoiceChip(
+                                label: 'Paid',
+                                selected: isPaid,
+                                showCheck: true,
+                                onTap: () => setState(
+                                    () => _selectedStatus = PaymentStatus.paid),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _StatusChoiceChip(
+                                label: 'To Pay',
+                                selected: !isPaid,
+                                showCheck: false,
+                                onTap: () => setState(() =>
+                                    _selectedStatus = PaymentStatus.pending),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Date *
+                        const FormFieldLabel(text: 'Date', requiredField: true),
+                        InkWell(
+                          onTap: _selectDate,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InputDecorator(
+                            decoration: figmaInputDecoration(
+                              context,
+                              suffixIcon: const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 20,
+                                color: AppColors.gray600,
+                              ),
+                            ),
+                            child: Text(
+                              DateFormat('dd/MM/yyyy').format(_selectedDate),
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: isDark
+                                    ? AppColors.gray50
+                                    : AppColors.gray850,
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        if (!isPaid) ...[
+                          const SizedBox(height: 18),
+                          const FormFieldLabel(text: 'Due Date'),
+                          InkWell(
+                            onTap: _selectDueDate,
+                            borderRadius: BorderRadius.circular(12),
+                            child: InputDecorator(
+                              decoration: figmaInputDecoration(
+                                context,
+                                suffixIcon: const Icon(
+                                  Icons.event_outlined,
+                                  size: 20,
+                                  color: AppColors.gray600,
+                                ),
+                              ),
+                              child: Text(
+                                _dueDate != null
+                                    ? DateFormat('dd/MM/yyyy')
+                                        .format(_dueDate!)
+                                    : 'Select due date (optional)',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  color: _dueDate != null
+                                      ? (isDark
+                                          ? AppColors.gray50
+                                          : AppColors.gray850)
+                                      : AppColors.gray350,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+
+                        // Note
+                        const FormFieldLabel(text: 'Note'),
+                        TextFormField(
+                          controller: _notesController,
+                          maxLines: 4,
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText:
+                                'Add additional details or remarks here (optional)...',
+                          ),
+                        ),
                       ],
                     ),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _selectedStatus = value;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: _selectDate,
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Date',
-                    prefixIcon: Icon(Icons.calendar_today),
-                    border: OutlineInputBorder(),
-                  ),
-                  child: Text(_formatDate(_selectedDate)),
-                ),
-              ),
-              if (_selectedStatus != PaymentStatus.paid) ...[
-                const SizedBox(height: 16),
-                InkWell(
-                  onTap: _selectDueDate,
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Due Date',
-                      prefixIcon: Icon(Icons.event),
-                      border: OutlineInputBorder(),
-                    ),
-                    child: Text(
-                      _dueDate != null
-                          ? _formatDate(_dueDate!)
-                          : 'Select due date',
-                    ),
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _notesController,
-                label: 'Notes (Optional)',
-                hint: 'Add any additional details',
-                prefixIcon: Icons.note,
-                maxLines: 3,
               ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                title: const Text('Recurring Expense'),
-                subtitle: const Text('This expense repeats monthly'),
-                value: _isRecurring,
-                onChanged: (value) {
-                  setState(() {
-                    _isRecurring = value;
-                  });
-                },
-              ),
-              const SizedBox(height: 32),
-              CustomButton(
-                text: _isEditing ? 'Update Expense' : 'Add Expense',
-                onPressed: _saveExpense,
+
+              // Bottom CTA
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: FormPrimaryButton(
+                  label: _isEditing ? 'Update' : 'Add',
+                  onPressed: _saveExpense,
+                ),
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  IconData _getStatusIcon(PaymentStatus status) {
-    switch (status) {
-      case PaymentStatus.paid:
-        return Icons.check_circle;
-      case PaymentStatus.pending:
-        return Icons.schedule;
-      case PaymentStatus.overdue:
-        return Icons.error;
-    }
-  }
-
-  Color _getStatusColor(PaymentStatus status) {
-    switch (status) {
-      case PaymentStatus.paid:
-        return Colors.green;
-      case PaymentStatus.pending:
-        return Colors.orange;
-      case PaymentStatus.overdue:
-        return Colors.red;
-    }
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
   }
 
   Future<void> _selectDate() async {
@@ -244,9 +284,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (picked != null) {
-      setState(() {
-        _selectedDate = picked;
-      });
+      setState(() => _selectedDate = picked);
     }
   }
 
@@ -254,13 +292,11 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _dueDate ?? DateTime.now().add(const Duration(days: 7)),
-      firstDate: DateTime.now(),
+      firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (picked != null) {
-      setState(() {
-        _dueDate = picked;
-      });
+      setState(() => _dueDate = picked);
     }
   }
 
@@ -293,5 +329,66 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
       Navigator.pop(context);
     }
+  }
+}
+
+class _StatusChoiceChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool showCheck;
+  final VoidCallback onTap;
+
+  const _StatusChoiceChip({
+    required this.label,
+    required this.selected,
+    required this.showCheck,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return TapScale(
+      pressedScale: 0.96,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        height: 48,
+        decoration: BoxDecoration(
+          color: selected
+              ? (isDark ? const Color(0xFF1E2952) : AppColors.blue75)
+              : (isDark ? AppColors.gray875 : AppColors.white),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? AppColors.blue500
+                : (isDark ? AppColors.gray700 : AppColors.gray175),
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (selected && showCheck) ...[
+              const Icon(Icons.check_rounded,
+                  size: 18, color: AppColors.blue500),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: selected
+                    ? AppColors.blue500
+                    : (isDark ? AppColors.gray200 : AppColors.gray700),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

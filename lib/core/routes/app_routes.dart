@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
+import '../../features/finance/presentation/screens/expense_form_screen.dart';
+import '../../features/finance/presentation/screens/finance_screen.dart';
 import '../../features/grocery/presentation/screens/grocery_form_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
-import '../../features/tasks/presentation/screens/tasks_list_screen.dart';
-import '../../features/tasks/presentation/screens/task_form_screen.dart';
-import '../../features/wishlist/presentation/screens/wishlist_list_screen.dart';
-import '../../features/wishlist/presentation/screens/wishlist_form_screen.dart';
-import '../../settings/presentation/screens/settings_screen.dart';
 import '../../features/sync/presentation/screens/sync_setup_screen.dart';
-import '../../features/finance/presentation/screens/finance_screen.dart';
-import '../../features/finance/presentation/screens/expense_form_screen.dart';
+import '../../features/tasks/presentation/screens/task_form_screen.dart';
+import '../../features/tasks/presentation/screens/tasks_list_screen.dart';
+import '../../features/wishlist/presentation/screens/wishlist_form_screen.dart';
+import '../../features/wishlist/presentation/screens/wishlist_list_screen.dart';
+import '../../settings/presentation/screens/edit_profile_screen.dart';
+import '../../settings/presentation/screens/settings_screen.dart';
 
 class AppRoutes {
   static const String splash = '/splash';
@@ -21,56 +22,100 @@ class AppRoutes {
   static const String grocery = '/grocery';
   static const String groceryForm = '/grocery/form';
   static const String mySettings = '/settings';
+  static const String editProfile = '/settings/edit-profile';
   static const String syncSetup = '/sync-setup';
   static const String finance = '/finance';
   static const String expenseForm = '/finance/form';
 
+  static Route<dynamic> _animatedRoute(
+    Widget page,
+    RouteSettings settings, {
+    bool slideUp = false,
+  }) {
+    return PageRouteBuilder(
+      settings: settings,
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        final beginOffset =
+            slideUp ? const Offset(0, 0.06) : const Offset(0.06, 0);
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: beginOffset,
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   static Route generateRoute(RouteSettings settings) {
     switch (settings.name) {
       case splash:
-        return MaterialPageRoute(builder: (_) => const SplashScreen());
+        return _animatedRoute(const SplashScreen(), settings);
       case home:
-        return MaterialPageRoute(builder: (_) => const HomeScreen());
+        return _animatedRoute(const HomeScreen(), settings);
       case tasks:
-        return MaterialPageRoute(builder: (_) => const TasksListScreen());
+        return _animatedRoute(const TasksListScreen(), settings);
       case taskForm:
         final args = settings.arguments as Map?;
-        return MaterialPageRoute(
-          builder: (_) => TaskFormScreen(task: args?['task']),
+        return _animatedRoute(
+          TaskFormScreen(task: args?['task']),
+          settings,
+          slideUp: true,
         );
       case wishlist:
-        return MaterialPageRoute(builder: (_) => const WishlistListScreen());
+        return _animatedRoute(const WishlistListScreen(), settings);
       case wishlistForm:
         final args = settings.arguments as Map?;
-        return MaterialPageRoute(
-          builder: (_) => WishlistFormScreen(item: args?['item']),
+        return _animatedRoute(
+          WishlistFormScreen(item: args?['item']),
+          settings,
+          slideUp: true,
         );
       case grocery:
-        return MaterialPageRoute(builder: (_) => const GroceryFormScreen());
+        return _animatedRoute(const GroceryFormScreen(), settings,
+            slideUp: true);
       case groceryForm:
         final args = settings.arguments as Map?;
-        return MaterialPageRoute(
-          builder: (_) => GroceryFormScreen(item: args?['item']),
+        return _animatedRoute(
+          GroceryFormScreen(item: args?['item']),
+          settings,
+          slideUp: true,
         );
       case mySettings:
-        return MaterialPageRoute(builder: (_) => const SettingsScreen());
+        return _animatedRoute(const SettingsScreen(), settings);
+      case editProfile:
+        return _animatedRoute(const EditProfileScreen(), settings);
       case syncSetup:
-        return MaterialPageRoute(builder: (_) => const SyncSetupScreen());
+        return _animatedRoute(const SyncSetupScreen(), settings);
       case finance:
-        return MaterialPageRoute(builder: (_) => const FinanceScreen());
-      
+        return _animatedRoute(const FinanceScreen(), settings);
       case expenseForm:
         final args = settings.arguments as Map<String, dynamic>?;
-        return MaterialPageRoute(
-          builder: (_) => ExpenseFormScreen(expense: args?['expense']),
+        return _animatedRoute(
+          ExpenseFormScreen(expense: args?['expense']),
+          settings,
+          slideUp: true,
         );
       default:
-        return MaterialPageRoute(
-          builder: (_) => Scaffold(
+        return _animatedRoute(
+          Scaffold(
             body: Center(
               child: Text('No route defined for ${settings.name}'),
             ),
           ),
+          settings,
         );
     }
   }

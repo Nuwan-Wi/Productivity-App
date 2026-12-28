@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/sync/services/sync_manager.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -11,8 +12,46 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   bool _isSigningIn = false;
+  late final AnimationController _animController;
+  late final Animation<double> _emblemScale;
+  late final Animation<double> _fadeIn;
+  late final Animation<Offset> _slideUp;
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    _emblemScale = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack),
+    );
+    _fadeIn = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.2, 1.0, curve: Curves.easeOut),
+    );
+    _slideUp = Tween<Offset>(
+      begin: const Offset(0, 0.08),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _animController,
+        curve: const Interval(0.2, 1.0, curve: Curves.easeOutCubic),
+      ),
+    );
+    _animController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleGoogleSignIn() async {
     if (_isSigningIn) return;
@@ -29,17 +68,28 @@ class _SplashScreenState extends State<SplashScreen> {
         setState(() => _isSigningIn = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Google sign-in cancelled. Continuing in offline mode...'),
-            duration: Duration(seconds: 2),
+            content: Text(
+              'Google sign-in was cancelled. You can retry or continue without signing in.',
+            ),
           ),
         );
-        Navigator.pushReplacementNamed(context, AppRoutes.home);
       }
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSigningIn = false);
-      Navigator.pushReplacementNamed(context, AppRoutes.home);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not connect to Google Sign-In. You can continue without signing in.',
+          ),
+        ),
+      );
     }
+  }
+
+  void _continueWithoutLogin() {
+    if (_isSigningIn) return;
+    Navigator.pushReplacementNamed(context, AppRoutes.home);
   }
 
   @override
@@ -76,28 +126,43 @@ class _SplashScreenState extends State<SplashScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const _BrandEmblem(),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Productivity Manager',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? AppColors.gray50 : AppColors.gray850,
-                          letterSpacing: -0.3,
-                        ),
+                      ScaleTransition(
+                        scale: _emblemScale,
+                        child: const _BrandEmblem(),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Organize your life',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          color: isDark
-                              ? AppColors.gray400
-                              : AppColors.splashSubtitle,
+                      const SizedBox(height: 24),
+                      FadeTransition(
+                        opacity: _fadeIn,
+                        child: SlideTransition(
+                          position: _slideUp,
+                          child: Column(
+                            children: [
+                              Text(
+                                'Productivity Manager',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark
+                                      ? AppColors.gray50
+                                      : AppColors.gray850,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Organize your life',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                  color: isDark
+                                      ? AppColors.gray400
+                                      : AppColors.splashSubtitle,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -107,80 +172,128 @@ class _SplashScreenState extends State<SplashScreen> {
                 const Spacer(flex: 4),
 
                 // Login options panel
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 16, 32, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'GET STARTED',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.6,
-                          color: isDark
-                              ? AppColors.gray400
-                              : AppColors.splashMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _isSigningIn ? null : _handleGoogleSignIn,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.indigoDark,
-                            foregroundColor: AppColors.white,
-                            disabledBackgroundColor:
-                                AppColors.indigoDark.withValues(alpha: 0.7),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                FadeTransition(
+                  opacity: _fadeIn,
+                  child: SlideTransition(
+                    position: _slideUp,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(32, 16, 32, 24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'GET STARTED',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.6,
+                              color: isDark
+                                  ? AppColors.gray400
+                                  : AppColors.splashMuted,
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
                           ),
-                          child: _isSigningIn
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: AppColors.white,
+                          const SizedBox(height: 16),
+                          TapScale(
+                            onTap: _isSigningIn ? null : _handleGoogleSignIn,
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: ElevatedButton(
+                                onPressed:
+                                    _isSigningIn ? null : _handleGoogleSignIn,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.indigoDark,
+                                  foregroundColor: AppColors.white,
+                                  disabledBackgroundColor: AppColors.indigoDark
+                                      .withValues(alpha: 0.7),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
-                                )
-                              : const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _GoogleGlyph(size: 20),
-                                    SizedBox(width: 12),
-                                    Text(
-                                      'Sign in with Google',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.white,
-                                      ),
-                                    ),
-                                  ],
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16),
                                 ),
-                        ),
+                                child: _isSigningIn
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: AppColors.white,
+                                        ),
+                                      )
+                                    : const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          _GoogleGlyph(size: 20),
+                                          SizedBox(width: 12),
+                                          Text(
+                                            'Sign in with Google',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TapScale(
+                            onTap: _isSigningIn ? null : _continueWithoutLogin,
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton(
+                                onPressed: _isSigningIn
+                                    ? null
+                                    : _continueWithoutLogin,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: isDark
+                                      ? AppColors.gray200
+                                      : AppColors.gray700,
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? AppColors.gray700
+                                        : AppColors.gray175,
+                                  ),
+                                  backgroundColor: isDark
+                                      ? AppColors.gray875.withValues(alpha: 0.7)
+                                      : AppColors.white.withValues(alpha: 0.85),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Continue without signing in',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'By signing in, you agree to our Terms of Service\nand Privacy Policy.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w400,
+                              height: 1.45,
+                              color: isDark
+                                  ? AppColors.gray400
+                                  : AppColors.splashMuted,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'By signing in, you agree to our Terms of Service\nand Privacy Policy.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          height: 1.45,
-                          color: isDark
-                              ? AppColors.gray400
-                              : AppColors.splashMuted,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../core/constants/app_colors.dart';
+import '../../../../shared/widgets/app_screen_background.dart';
+import '../../../../shared/widgets/form_widgets.dart';
 import '../../domain/entities/wishlist_item.dart';
 import '../providers/wishlist_provider.dart';
-import '../../../../shared/widgets/custom_button.dart';
-import '../../../../shared/widgets/custom_text_field.dart';
 
 class WishlistFormScreen extends StatefulWidget {
   final WishlistItem? item;
@@ -21,7 +22,18 @@ class _WishlistFormScreenState extends State<WishlistFormScreen> {
   final _priceController = TextEditingController();
   final _linkController = TextEditingController();
   final _notesController = TextEditingController();
-  final _categoryController = TextEditingController();
+
+  static const List<String> _categories = [
+    'Electronics',
+    'Wearable',
+    'Home & Living',
+    'Fashion',
+    'Books',
+    'Travel',
+    'Other',
+  ];
+
+  String? _selectedCategory;
   bool _isEditing = false;
 
   @override
@@ -30,10 +42,10 @@ class _WishlistFormScreenState extends State<WishlistFormScreen> {
     if (widget.item != null) {
       _isEditing = true;
       _titleController.text = widget.item!.title;
-      _priceController.text = widget.item!.price?.toString() ?? '';
+      _priceController.text = widget.item!.price?.toStringAsFixed(2) ?? '';
       _linkController.text = widget.item!.link ?? '';
       _notesController.text = widget.item!.notes ?? '';
-      _categoryController.text = widget.item!.category ?? '';
+      _selectedCategory = widget.item!.category;
     }
   }
 
@@ -43,70 +55,152 @@ class _WishlistFormScreenState extends State<WishlistFormScreen> {
     _priceController.dispose();
     _linkController.dispose();
     _notesController.dispose();
-    _categoryController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final categoryItems = [
+      ..._categories,
+      if (_selectedCategory != null && !_categories.contains(_selectedCategory))
+        _selectedCategory!,
+    ];
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Wishlist Item' : 'Add Wishlist Item'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
+      backgroundColor: Colors.transparent,
+      body: AppScreenBackground(
+        child: SafeArea(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CustomTextField(
-                controller: _titleController,
-                label: 'Item Name',
-                hint: 'e.g., Wireless Headphones',
-                prefixIcon: Icons.label,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter item name';
-                  }
-                  return null;
-                },
+              FormTopHeader(
+                title: _isEditing ? 'Edit Wishlist' : 'Add to Wishlist',
               ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _priceController,
-                label: 'Price (Optional)',
-                hint: 'e.g., 99.99',
-                prefixIcon: Icons.attach_money,
-                keyboardType: TextInputType.number,
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Item Name *
+                        const FormFieldLabel(
+                          text: 'Item Name',
+                          requiredField: true,
+                        ),
+                        TextFormField(
+                          controller: _titleController,
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText: 'e.g. Smart Fridge',
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter an item name';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Price
+                        const FormFieldLabel(text: 'Price'),
+                        TextFormField(
+                          controller: _priceController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText: '0.00',
+                            prefixIcon: Padding(
+                              padding:
+                                  const EdgeInsets.only(left: 16, right: 10),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'LKR',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w500,
+                                      color: isDark
+                                          ? AppColors.gray400
+                                          : AppColors.gray500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value != null &&
+                                value.trim().isNotEmpty &&
+                                double.tryParse(value.trim()) == null) {
+                              return 'Please enter a valid number';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Category
+                        const FormFieldLabel(text: 'Category'),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedCategory,
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText: 'Select a category',
+                          ),
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                          items: categoryItems.map((cat) {
+                            return DropdownMenuItem(
+                              value: cat,
+                              child: Text(cat),
+                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            setState(() => _selectedCategory = value);
+                          },
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Link
+                        const FormFieldLabel(text: 'Link'),
+                        TextFormField(
+                          controller: _linkController,
+                          keyboardType: TextInputType.url,
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText: 'https://example.com/item',
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Note
+                        const FormFieldLabel(text: 'Note'),
+                        TextFormField(
+                          controller: _notesController,
+                          maxLines: 4,
+                          decoration: figmaInputDecoration(
+                            context,
+                            hintText:
+                                'Write any specific details, color, or model requirements here...',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _linkController,
-                label: 'Link (Optional)',
-                hint: 'https://example.com/product',
-                prefixIcon: Icons.link,
-                keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _categoryController,
-                label: 'Category (Optional)',
-                hint: 'e.g., Electronics, Books',
-                prefixIcon: Icons.category,
-              ),
-              const SizedBox(height: 16),
-              CustomTextField(
-                controller: _notesController,
-                label: 'Notes (Optional)',
-                hint: 'Additional notes about this item',
-                prefixIcon: Icons.note,
-                maxLines: 4,
-              ),
-              const SizedBox(height: 32),
-              CustomButton(
-                text: _isEditing ? 'Update Item' : 'Add Item',
-                onPressed: _saveItem,
+
+              // Bottom CTA
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: FormPrimaryButton(
+                  label: _isEditing ? 'Update' : 'Add',
+                  onPressed: _saveItem,
+                ),
               ),
             ],
           ),
@@ -120,21 +214,18 @@ class _WishlistFormScreenState extends State<WishlistFormScreen> {
       final provider = context.read<WishlistProvider>();
       final now = DateTime.now();
 
+      final priceText = _priceController.text.trim();
       final item = WishlistItem(
         id: _isEditing ? widget.item!.id : const Uuid().v4(),
         title: _titleController.text.trim(),
-        price: _priceController.text.isNotEmpty
-            ? double.tryParse(_priceController.text.trim())
-            : null,
+        price: priceText.isEmpty ? null : double.parse(priceText),
+        category: _selectedCategory,
         link: _linkController.text.trim().isEmpty
             ? null
             : _linkController.text.trim(),
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
-        category: _categoryController.text.trim().isEmpty
-            ? null
-            : _categoryController.text.trim(),
         isPurchased: _isEditing ? widget.item!.isPurchased : false,
         createdAt: _isEditing ? widget.item!.createdAt : now,
         updatedAt: now,

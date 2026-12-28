@@ -21,6 +21,10 @@ class SyncManager with ChangeNotifier {
   // Callback to reload all data after sync
   VoidCallback? onSyncCompleted;
 
+  // Callback when Google Sign-In succeeds with account details
+  void Function({String? displayName, String? email, String? photoUrl})?
+      onGoogleSignedIn;
+
   SyncManager(this._driveService, this._database) {
     _initDeviceId();
   }
@@ -47,6 +51,11 @@ class SyncManager with ChangeNotifier {
   Future<bool> signIn() async {
     final success = await _driveService.signIn();
     if (success) {
+      onGoogleSignedIn?.call(
+        displayName: _driveService.getCurrentUserName(),
+        email: _driveService.getCurrentUserEmail(),
+        photoUrl: _driveService.getCurrentUserPhotoUrl(),
+      );
       notifyListeners();
       // Perform initial sync after sign in
       await syncNow();

@@ -3,20 +3,34 @@ import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../core/sync/services/sync_manager.dart';
+import '../../../../settings/presentation/providers/profile_provider.dart';
+import '../../../../shared/widgets/user_avatar.dart';
 
 class FixedDashboardHeader extends StatelessWidget {
-  const FixedDashboardHeader({super.key});
+  final String? subtitle;
+  final String? title;
+
+  const FixedDashboardHeader({
+    super.key,
+    this.subtitle,
+    this.title,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Consumer<SyncManager>(
-      builder: (context, syncManager, _) {
-        final displayName = (syncManager.userDisplayName?.trim().isNotEmpty ?? false)
-            ? syncManager.userDisplayName!
-            : 'Alex Mercer';
-        final photoUrl = syncManager.userPhotoUrl;
+    return Consumer2<SyncManager, ProfileProvider>(
+      builder: (context, syncManager, profileProvider, _) {
+        final userName = profileProvider.fullName.trim().isNotEmpty
+            ? profileProvider.fullName.trim()
+            : (syncManager.userDisplayName?.trim() ?? '');
+
+        final hasCustomTitle = title != null;
+        final headerSubtitle = subtitle ?? 'Welcome back,';
+        final headerTitle = hasCustomTitle
+            ? title!
+            : (userName.isNotEmpty ? userName : 'Productivity Manager');
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -30,7 +44,7 @@ class FixedDashboardHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Welcome back,',
+                      headerSubtitle,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -41,7 +55,7 @@ class FixedDashboardHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      displayName,
+                      headerTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -55,42 +69,12 @@ class FixedDashboardHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              GestureDetector(
+              TapScale(
+                pressedScale: 0.92,
                 onTap: () {
                   Navigator.pushNamed(context, AppRoutes.mySettings);
                 },
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark ? AppColors.gray700 : AppColors.gray100,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: ClipOval(
-                    child: photoUrl != null && photoUrl.isNotEmpty
-                        ? Image.network(
-                            photoUrl,
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Image.asset(
-                              'assets/images/avatar_placeholder.png',
-                              width: 48,
-                              height: 48,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : Image.asset(
-                            'assets/images/avatar_placeholder.png',
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                          ),
-                  ),
-                ),
+                child: const UserAvatar(size: 48),
               ),
             ],
           ),

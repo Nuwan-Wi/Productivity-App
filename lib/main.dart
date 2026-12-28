@@ -11,6 +11,7 @@ import 'features/tasks/presentation/providers/task_provider.dart';
 import 'features/wishlist/presentation/providers/wishlist_provider.dart';
 import 'features/grocery/presentation/providers/grocery_provider.dart';
 import 'settings/presentation/providers/theme_provider.dart';
+import 'settings/presentation/providers/profile_provider.dart';
 import 'features/finance/data/repositories/expense_repository.dart';
 import 'features/finance/presentation/providers/finance_provider.dart';
 
@@ -30,6 +31,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider(create: (_) => syncManager),
         ChangeNotifierProvider(
           create: (_) => TaskProvider(TaskRepository(database)),
@@ -52,6 +54,15 @@ void main() async {
             context.read<WishlistProvider>().loadItems();
             context.read<GroceryProvider>().loadItems();
             context.read<FinanceProvider>().loadExpenses();
+          };
+
+          // Save Google account details into ProfileProvider whenever Google Sign-In succeeds
+          syncManager.onGoogleSignedIn = ({displayName, email, photoUrl}) {
+            context.read<ProfileProvider>().saveFromGoogleAccount(
+                  displayName: displayName,
+                  email: email,
+                  photoUrl: photoUrl,
+                );
           };
           
           return const ProductivityApp();

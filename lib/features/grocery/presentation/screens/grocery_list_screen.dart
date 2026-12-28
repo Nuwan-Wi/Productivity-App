@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
-import '../providers/grocery_provider.dart';
-import '../widgets/grocery_card.dart';
-import '../../domain/entities/grocery_item.dart';
-import '../../../../shared/widgets/empty_state.dart';
-import '../../../../shared/widgets/loading_indicator.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../../shared/widgets/app_screen_background.dart';
+import '../../../../shared/widgets/user_avatar.dart';
+import '../../../home/presentation/widgets/fixed_dashboard_header.dart';
+import '../../domain/entities/grocery_item.dart';
+import '../providers/grocery_provider.dart';
 
 class GroceryListScreen extends StatefulWidget {
   const GroceryListScreen({super.key});
@@ -16,24 +18,16 @@ class GroceryListScreen extends StatefulWidget {
 
 class _GroceryListScreenState extends State<GroceryListScreen> {
   final TextEditingController _searchController = TextEditingController();
+  int _filterMode = 0; // 0 = All, 1 = Remaining, 2 = Purchased
+  bool _showAll = false;
 
   @override
   void initState() {
     super.initState();
-    _loadItems();
-  }
-
-  void _loadItems() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<GroceryProvider>().loadItems();
     });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Reload when returning to this screen
-    _loadItems();
   }
 
   @override
@@ -42,144 +36,15 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Grocery List'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () => _showFilterSheet(context),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search grocery items...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          context.read<GroceryProvider>().setSearchQuery('');
-                        },
-                      )
-                    : null,
-              ),
-              onChanged: (value) {
-                context.read<GroceryProvider>().setSearchQuery(value);
-              },
-            ),
-          ),
-          Consumer<GroceryProvider>(
-            builder: (context, provider, _) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _StatCard(
-                      label: 'Pending',
-                      value: provider.pendingItems.toString(),
-                      color: Colors.grey,
-                      icon: Icons.pending,
-                    ),
-                    _StatCard(
-                      label: 'In Cart',
-                      value: provider.inCartItems.toString(),
-                      color: Colors.blue,
-                      icon: Icons.shopping_cart,
-                    ),
-                    _StatCard(
-                      label: 'Purchased',
-                      value: provider.purchasedItems.toString(),
-                      color: Colors.green,
-                      icon: Icons.check_circle,
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: Consumer<GroceryProvider>(
-              builder: (context, provider, _) {
-                if (provider.isLoading) {
-                  return const LoadingIndicator();
-                }
-
-                if (provider.errorMessage != null) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(provider.errorMessage!),
-                        ElevatedButton(
-                          onPressed: () => provider.loadItems(),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                if (provider.items.isEmpty) {
-                  return const EmptyState(
-                    icon: Icons.shopping_cart_outlined,
-                    message: 'No grocery items yet',
-                    description: 'Add items to your shopping list',
-                  );
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: provider.items.length,
-                  itemBuilder: (context, index) {
-                    final item = provider.items[index];
-                    return GroceryCard(
-                      item: item,
-                      onTap: () => _navigateToForm(context, item),
-                      onStatusChange: (status) => provider.updateStatus(item.id, status),
-                      onDelete: () => _confirmDelete(context, item.id),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToForm(context, null),
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  void _navigateToForm(BuildContext context, item) {
+  void _navigateToForm(GroceryItem? item) {
     Navigator.pushNamed(
       context,
       AppRoutes.groceryForm,
-      arguments: {'item': item},
+      arguments: item != null ? {'item': item} : null,
     );
   }
 
-  void _showFilterSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => _GroceryFilter(),
-    );
-  }
-
-  void _confirmDelete(BuildContext context, String id) {
+  void _confirmDelete(String id) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -195,51 +60,303 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
               context.read<GroceryProvider>().deleteItem(id);
               Navigator.pop(context);
             },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.red500),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
   }
-}
-
-class _StatCard extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final IconData icon;
-
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.icon,
-  });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: AppFloatingAddButton(
+        onPressed: () => _navigateToForm(null),
+      ),
+      body: AppScreenBackground(
+        child: SafeArea(
+          bottom: false,
           child: Column(
             children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: color,
+              // Fixed Header
+              const FixedDashboardHeader(
+                subtitle: 'Your Command Center,',
+                title: 'Cart Manager',
+              ),
+
+              // Search bar
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (value) {
+                    context.read<GroceryProvider>().setSearchQuery(value);
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Search items...',
+                    hintStyle: TextStyle(
+                      fontSize: 15,
+                      color: isDark ? AppColors.gray400 : AppColors.gray450,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: isDark ? AppColors.gray400 : AppColors.gray500,
+                      size: 22,
+                    ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              context.read<GroceryProvider>().setSearchQuery('');
+                              setState(() {});
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor:
+                        isDark ? AppColors.gray875 : AppColors.indigoLight,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: isDark ? AppColors.gray700 : AppColors.gray175,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: isDark ? AppColors.gray700 : AppColors.gray175,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: AppColors.indigo,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
+
+              // Scrollable body
+              Expanded(
+                child: Consumer<GroceryProvider>(
+                  builder: (context, provider, _) {
+                    if (provider.isLoading) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.indigo,
+                        ),
+                      );
+                    }
+
+                    final remainingCount =
+                        provider.pendingItems + provider.inCartItems;
+                    final filtered = provider.items.where((item) {
+                      if (_filterMode == 1) {
+                        return item.status != GroceryStatus.purchased;
+                      }
+                      if (_filterMode == 2) {
+                        return item.status == GroceryStatus.purchased;
+                      }
+                      return true;
+                    }).toList();
+
+                    final visible =
+                        _showAll ? filtered : filtered.take(8).toList();
+
+                    return RefreshIndicator(
+                      color: AppColors.indigo,
+                      onRefresh: provider.loadItems,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 130),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 3 Stat Cards
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _GroceryStatCard(
+                                    label: 'TOTAL',
+                                    count: provider.totalItems,
+                                    icon: Icons.shopping_cart_outlined,
+                                    isSelected: _filterMode == 0,
+                                    cardBg: isDark
+                                        ? const Color(0xFF132E24)
+                                        : AppColors.groceryCardBg,
+                                    iconBg: isDark
+                                        ? const Color(0xFF1A4735)
+                                        : AppColors.green200,
+                                    iconColor: AppColors.green500,
+                                    countColor: AppColors.green500,
+                                    labelColor: AppColors.green700,
+                                    onTap: () =>
+                                        setState(() => _filterMode = 0),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _GroceryStatCard(
+                                    label: 'REMAINING',
+                                    count: remainingCount,
+                                    icon: Icons.pending_outlined,
+                                    isSelected: _filterMode == 1,
+                                    cardBg: isDark
+                                        ? AppColors.gray875
+                                        : AppColors.white,
+                                    iconBg: isDark
+                                        ? const Color(0xFF3E2D14)
+                                        : AppColors.orange75,
+                                    iconColor: AppColors.orange600,
+                                    countColor: isDark
+                                        ? AppColors.gray50
+                                        : AppColors.gray850,
+                                    labelColor: isDark
+                                        ? AppColors.gray400
+                                        : AppColors.gray500,
+                                    onTap: () =>
+                                        setState(() => _filterMode = 1),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _GroceryStatCard(
+                                    label: 'PURCHASED',
+                                    count: provider.purchasedItems,
+                                    icon: Icons.check_circle_outline_rounded,
+                                    isSelected: _filterMode == 2,
+                                    cardBg: isDark
+                                        ? AppColors.gray875
+                                        : AppColors.white,
+                                    iconBg: isDark
+                                        ? const Color(0xFF132E24)
+                                        : AppColors.green75,
+                                    iconColor: AppColors.green700,
+                                    countColor: isDark
+                                        ? AppColors.gray50
+                                        : AppColors.gray850,
+                                    labelColor: isDark
+                                        ? AppColors.gray400
+                                        : AppColors.gray500,
+                                    onTap: () =>
+                                        setState(() => _filterMode = 2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 24),
+
+                            // Recent Items header
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.receipt_long_rounded,
+                                      size: 20,
+                                      color: isDark
+                                          ? AppColors.gray50
+                                          : AppColors.gray850,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Recent Items',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? AppColors.gray50
+                                            : AppColors.gray850,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (filtered.length > 8)
+                                  GestureDetector(
+                                    onTap: () =>
+                                        setState(() => _showAll = !_showAll),
+                                    child: Text(
+                                      _showAll ? 'Show Less' : 'View All >',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.blue600,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+
+                            if (visible.isEmpty)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 32, horizontal: 20),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppColors.gray875
+                                      : AppColors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Column(
+                                  children: [
+                                    const Icon(
+                                      Icons.shopping_cart_outlined,
+                                      size: 36,
+                                      color: AppColors.gray400,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Your cart is empty',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? AppColors.gray300
+                                            : AppColors.gray600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              ...visible.map(
+                                (item) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _FigmaGroceryCard(
+                                    item: item,
+                                    onToggle: () {
+                                      final nextStatus =
+                                          item.status == GroceryStatus.purchased
+                                              ? GroceryStatus.pending
+                                              : GroceryStatus.purchased;
+                                      provider.updateStatus(
+                                          item.id, nextStatus);
+                                    },
+                                    onTap: () => _navigateToForm(item),
+                                    onDelete: () => _confirmDelete(item.id),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -249,60 +366,279 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _GroceryFilter extends StatelessWidget {
+class _GroceryStatCard extends StatelessWidget {
+  final String label;
+  final int count;
+  final IconData icon;
+  final bool isSelected;
+  final Color cardBg;
+  final Color iconBg;
+  final Color iconColor;
+  final Color countColor;
+  final Color labelColor;
+  final VoidCallback onTap;
+
+  const _GroceryStatCard({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.isSelected,
+    required this.cardBg,
+    required this.iconBg,
+    required this.iconColor,
+    required this.countColor,
+    required this.labelColor,
+    required this.onTap,
+  });
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return TapScale(
+      pressedScale: 0.95,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: isSelected
+              ? Border.all(color: AppColors.green500, width: 1.5)
+              : Border.all(color: Colors.transparent, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 20, color: iconColor),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: countColor,
+                height: 1.1,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+                color: labelColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FigmaGroceryCard extends StatelessWidget {
+  final GroceryItem item;
+  final VoidCallback onToggle;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  const _FigmaGroceryCard({
+    required this.item,
+    required this.onToggle,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isPurchased = item.status == GroceryStatus.purchased;
+    final isInCart = item.status == GroceryStatus.inCart;
+
+    return Slidable(
+      endActionPane: ActionPane(
+        motion: const StretchMotion(),
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Filter by Status',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              TextButton(
-                onPressed: () {
-                  context.read<GroceryProvider>().clearFilters();
-                  Navigator.pop(context);
-                },
-                child: const Text('Clear'),
-              ),
-            ],
+          SlidableAction(
+            onPressed: (_) => onTap(),
+            backgroundColor: AppColors.indigo,
+            foregroundColor: AppColors.white,
+            icon: Icons.edit_outlined,
+            label: 'Edit',
+            borderRadius: BorderRadius.circular(12),
           ),
-          const SizedBox(height: 16),
-          Consumer<GroceryProvider>(
-            builder: (context, provider, _) {
-              return Wrap(
-                spacing: 8,
-                children: [
-                  FilterChip(
-                    label: const Text('All'),
-                    selected: provider.selectedStatus == null,
-                    onSelected: (_) {
-                      provider.setStatus(null);
-                      Navigator.pop(context);
-                    },
-                  ),
-                  ...GroceryStatus.values.map((status) {
-                    return FilterChip(
-                      label: Text(status.displayName),
-                      selected: provider.selectedStatus == status,
-                      onSelected: (_) {
-                        provider.setStatus(status);
-                        Navigator.pop(context);
-                      },
-                    );
-                  }),
-                ],
-              );
-            },
+          SlidableAction(
+            onPressed: (_) => onDelete(),
+            backgroundColor: AppColors.red500,
+            foregroundColor: AppColors.white,
+            icon: Icons.delete_outline_rounded,
+            label: 'Delete',
+            borderRadius: BorderRadius.circular(12),
           ),
         ],
+      ),
+      child: Material(
+        color: isPurchased
+            ? (isDark ? AppColors.gray900 : AppColors.gray50)
+            : (isDark ? AppColors.gray875 : AppColors.white),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  if (isInCart) Container(width: 4, color: AppColors.blue900),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: isDark ? 0.15 : 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          AnimatedCheckBox(
+                            checked: isPurchased,
+                            activeColor: AppColors.blue500,
+                            inactiveBorderColor: AppColors.gray400,
+                            onTap: onToggle,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: isPurchased
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: isPurchased
+                                        ? AppColors.gray450
+                                        : (isDark
+                                            ? AppColors.gray50
+                                            : AppColors.gray850),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.shopping_basket_outlined,
+                                      size: 13,
+                                      color: AppColors.gray450,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      item.quantity,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? AppColors.gray400
+                                            : AppColors.gray500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          if (isPurchased)
+                            const Icon(
+                              Icons.check_circle_outline_rounded,
+                              color: AppColors.green500,
+                              size: 22,
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF3E2D14)
+                                    : AppColors.orange50,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                isInCart ? 'In Cart' : 'Remaining',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.orange700,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 10),
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isDark
+                                    ? AppColors.gray700
+                                    : AppColors.gray175,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: isDark
+                                  ? AppColors.gray350
+                                  : AppColors.gray600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
