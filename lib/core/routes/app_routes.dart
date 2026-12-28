@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../features/grocery/presentation/screens/grocery_form_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/tasks/presentation/screens/tasks_list_screen.dart';
 import '../../features/tasks/presentation/screens/task_form_screen.dart';
 import '../../features/wishlist/presentation/screens/wishlist_list_screen.dart';
@@ -11,6 +12,7 @@ import '../../features/finance/presentation/screens/finance_screen.dart';
 import '../../features/finance/presentation/screens/expense_form_screen.dart';
 
 class AppRoutes {
+  static const String splash = '/splash';
   static const String home = '/';
   static const String tasks = '/tasks';
   static const String taskForm = '/tasks/form';
@@ -25,6 +27,8 @@ class AppRoutes {
 
   static Route generateRoute(RouteSettings settings) {
     switch (settings.name) {
+      case splash:
+        return MaterialPageRoute(builder: (_) => const SplashScreen());
       case home:
         return MaterialPageRoute(builder: (_) => const HomeScreen());
       case tasks:

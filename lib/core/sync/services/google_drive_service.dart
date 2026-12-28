@@ -52,6 +52,16 @@ class GoogleDriveService {
     return _currentUser?.email;
   }
 
+  // Get current user display name
+  String? getCurrentUserName() {
+    return _currentUser?.displayName;
+  }
+
+  // Get current user photo URL
+  String? getCurrentUserPhotoUrl() {
+    return _currentUser?.photoUrl;
+  }
+
   // Upload data to Drive App Data folder
   Future<bool> uploadData(SyncData data) async {
     if (_driveApi == null) return false;

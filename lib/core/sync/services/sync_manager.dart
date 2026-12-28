@@ -29,6 +29,9 @@ class SyncManager with ChangeNotifier {
   DateTime? get lastSyncTime => _lastSyncTime;
   String? get syncError => _syncError;
   bool get isSignedIn => _driveService.isSignedIn();
+  String? get userDisplayName => _driveService.getCurrentUserName();
+  String? get userPhotoUrl => _driveService.getCurrentUserPhotoUrl();
+  String? get userEmail => _driveService.getCurrentUserEmail();
 
   // Initialize device ID
   Future<void> _initDeviceId() async {
