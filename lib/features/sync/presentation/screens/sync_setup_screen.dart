@@ -1,261 +1,234 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../../core/sync/services/email_verification_service.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/sync/services/sync_manager.dart';
+import '../../../../shared/widgets/app_screen_background.dart';
+import '../../../../shared/widgets/form_widgets.dart';
 
 class SyncSetupScreen extends StatefulWidget {
-  const SyncSetupScreen({Key? key}) : super(key: key);
+  const SyncSetupScreen({super.key});
 
   @override
   State<SyncSetupScreen> createState() => _SyncSetupScreenState();
 }
 
 class _SyncSetupScreenState extends State<SyncSetupScreen> {
-  final _emailController = TextEditingController();
-  final _codeController = TextEditingController();
-  final _verificationService = EmailVerificationService();
-  
   bool _isLoading = false;
-  bool _codeSent = false;
   String? _errorMessage;
-  String? _enteredEmail;
 
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _codeController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setup Google Drive Sync'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(
-              Icons.cloud_sync,
-              size: 80,
-              color: Theme.of(context).primaryColor,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Sync Your Data',
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Back up your tasks, wishlist, and grocery items securely to Google Drive',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            if (!_codeSent) ...[
-              TextField(
-                controller: _emailController,
-                decoration: InputDecoration(
-                  labelText: 'Gmail Address',
-                  hintText: 'your.email@gmail.com',
-                  prefixIcon: const Icon(Icons.email),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  errorText: _errorMessage,
-                ),
-                keyboardType: TextInputType.emailAddress,
-                enabled: !_isLoading,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _sendVerificationCode,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Send Verification Code'),
-              ),
-            ] else ...[
-              Text(
-                'Verification code sent to:',
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _enteredEmail ?? '',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              TextField(
-                controller: _codeController,
-                decoration: InputDecoration(
-                  labelText: 'Verification Code',
-                  hintText: '123456',
-                  prefixIcon: const Icon(Icons.lock),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  errorText: _errorMessage,
-                ),
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  letterSpacing: 8,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLength: 6,
-                enabled: !_isLoading,
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _verifyCode,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Verify & Enable Sync'),
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: _isLoading ? null : _resendCode,
-                child: const Text('Resend Code'),
-              ),
-              TextButton(
-                onPressed: _isLoading
-                    ? null
-                    : () {
-                        setState(() {
-                          _codeSent = false;
-                          _codeController.clear();
-                          _errorMessage = null;
-                        });
-                      },
-                child: const Text('Change Email'),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _sendVerificationCode() async {
-    final email = _emailController.text.trim();
-    
-    if (email.isEmpty) {
-      setState(() {
-        _errorMessage = 'Please enter your Gmail address';
-      });
-      return;
-    }
-
-    if (!RegExp(r'^[\w-\.]+@gmail\.com$').hasMatch(email.toLowerCase())) {
-      setState(() {
-        _errorMessage = 'Please enter a valid Gmail address';
-      });
-      return;
-    }
-
+  Future<void> _connectGoogleDrive() async {
+    if (_isLoading) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
-    final success = await _verificationService.sendVerificationCode(email);
-
-    setState(() {
-      _isLoading = false;
-      if (success) {
-        _codeSent = true;
-        _enteredEmail = email;
-      } else {
-        _errorMessage = 'Failed to send verification code. Please try again.';
-      }
-    });
-  }
-
-  Future<void> _verifyCode() async {
-    final code = _codeController.text.trim();
-    
-    if (code.length != 6) {
-      setState(() {
-        _errorMessage = 'Please enter the 6-digit code';
-      });
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final verified = await _verificationService.verifyCode(_enteredEmail!, code);
-
-    if (verified && mounted) {
-      // Verification successful, now sign in to Google
+    try {
       final syncManager = context.read<SyncManager>();
       final signedIn = await syncManager.signIn();
 
-      setState(() {
-        _isLoading = false;
-      });
+      if (!mounted) return;
+      setState(() => _isLoading = false);
 
-      if (signedIn && mounted) {
-        // Success! Navigate back
+      if (signedIn) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('✓ Sync enabled successfully!'),
-            backgroundColor: Colors.green,
+            content: Text('Google Drive sync enabled successfully!'),
+            backgroundColor: AppColors.green500,
           ),
         );
         Navigator.pop(context);
       } else {
+        final err = syncManager.lastSignInError;
         setState(() {
-          _errorMessage = 'Failed to connect to Google Drive';
+          if (err != null && err.contains('ApiException: 10')) {
+            _errorMessage =
+                'Google Sign-In configuration error (ApiException: 10).\n'
+                'Register your Android debug SHA-1 fingerprint and package name '
+                '(com.example.productivity_app) in Google Cloud Console.';
+          } else if (err != null && err != 'Sign-in cancelled') {
+            _errorMessage = 'Failed to connect: $err';
+          } else {
+            _errorMessage = 'Google sign-in was cancelled. Please try again.';
+          }
         });
       }
-    } else {
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Invalid or expired code. Please try again.';
+        _errorMessage = 'Failed to connect to Google Drive: $e';
       });
     }
   }
 
-  Future<void> _resendCode() async {
-    await _sendVerificationCode();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Verification code sent again')),
-      );
-    }
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: AppScreenBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              const FormTopHeader(title: 'Cloud Sync'),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.gray875 : AppColors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color:
+                                isDark ? AppColors.gray700 : AppColors.gray175,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 68,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF1A2540)
+                                    : AppColors.blue100,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.cloud_sync_rounded,
+                                size: 34,
+                                color: AppColors.indigo,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              'Google Drive Backup',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: isDark
+                                    ? AppColors.gray50
+                                    : AppColors.gray850,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Sign in with your Google account to securely backup and sync your tasks, finances, grocery items, and wishlist across devices.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.45,
+                                color: isDark
+                                    ? AppColors.gray350
+                                    : AppColors.gray600,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _BenefitRow(
+                              icon: Icons.lock_outline_rounded,
+                              text: 'Stored privately in your Google Drive App Data',
+                              isDark: isDark,
+                            ),
+                            const SizedBox(height: 10),
+                            _BenefitRow(
+                              icon: Icons.devices_rounded,
+                              text: 'Sync profile & data seamlessly across devices',
+                              isDark: isDark,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF3E1C1E)
+                                : AppColors.red50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.red400),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                color: AppColors.red700,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.4,
+                                    color: isDark
+                                        ? AppColors.red100
+                                        : AppColors.red900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: FormPrimaryButton(
+                  label: 'Sign in with Google',
+                  isLoading: _isLoading,
+                  onPressed: _connectGoogleDrive,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BenefitRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool isDark;
+
+  const _BenefitRow({
+    required this.icon,
+    required this.text,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.indigo),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13,
+              color: isDark ? AppColors.gray300 : AppColors.gray700,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

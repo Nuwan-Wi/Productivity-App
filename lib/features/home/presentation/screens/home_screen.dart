@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../finance/domain/services/finance_insight_analyzer.dart';
 import '../../../finance/presentation/providers/finance_provider.dart';
 import '../../../finance/presentation/screens/finance_screen.dart';
 import '../../../grocery/presentation/providers/grocery_provider.dart';
@@ -13,6 +14,7 @@ import '../../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../../wishlist/presentation/screens/wishlist_list_screen.dart';
 import '../widgets/fixed_dashboard_header.dart';
 import '../widgets/floating_bottom_nav.dart';
+import '../../../../shared/widgets/app_animations.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -24,6 +26,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
+  int _previousIndex = 0;
 
   @override
   void initState() {
@@ -42,7 +45,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectTab(int index) {
+    if (index == _selectedIndex) return;
     setState(() {
+      _previousIndex = _selectedIndex;
       _selectedIndex = index;
     });
   }
@@ -50,21 +55,48 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final movingForward = _selectedIndex >= _previousIndex;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.gray950 : AppColors.gray50,
       extendBody: true,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
+        duration: const Duration(milliseconds: 340),
+        reverseDuration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutQuart,
         switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.985, end: 1.0).animate(animation),
-            child: child,
-          ),
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          fit: StackFit.expand,
+          children: [
+            ...previousChildren,
+            ?currentChild,
+          ],
         ),
+        transitionBuilder: (child, animation) {
+          final isIncoming = child.key == ValueKey<int>(_selectedIndex);
+          final dx = isIncoming
+              ? (movingForward ? 0.08 : -0.08)
+              : (movingForward ? -0.05 : 0.05);
+          final slideAnim = Tween<Offset>(
+            begin: Offset(dx, 0),
+            end: Offset.zero,
+          ).animate(animation);
+          final scaleAnim = Tween<double>(
+            begin: isIncoming ? 0.985 : 0.99,
+            end: 1.0,
+          ).animate(animation);
+
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: slideAnim,
+              child: ScaleTransition(
+                scale: scaleAnim,
+                child: child,
+              ),
+            ),
+          );
+        },
         child: KeyedSubtree(
           key: ValueKey<int>(_selectedIndex),
           child: _buildTab(_selectedIndex),
@@ -147,31 +179,43 @@ class _OverviewDashboard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // 1. Your Finance Card
-                        _YourFinanceCard(
-                          onTap: () => onNavigateTab(1),
+                        StaggeredFadeSlide(
+                          index: 0,
+                          child: _YourFinanceCard(
+                            onTap: () => onNavigateTab(1),
+                          ),
                         ),
                         const SizedBox(height: 28),
 
                         // 2. Overview Section
-                        _SectionHeader(
-                          icon: Icons.insert_chart_outlined_rounded,
-                          title: 'Overview',
-                          textColor:
-                              isDark ? AppColors.gray50 : AppColors.gray850,
+                        StaggeredFadeSlide(
+                          index: 1,
+                          child: _SectionHeader(
+                            icon: Icons.insert_chart_outlined_rounded,
+                            title: 'Overview',
+                            textColor:
+                                isDark ? AppColors.gray50 : AppColors.gray850,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         _OverviewSection(onNavigateTab: onNavigateTab),
                         const SizedBox(height: 28),
 
                         // 3. Quick Action Section
-                        _SectionHeader(
-                          icon: Icons.bolt_rounded,
-                          title: 'Quick Action',
-                          textColor:
-                              isDark ? AppColors.gray50 : AppColors.gray950,
+                        StaggeredFadeSlide(
+                          index: 5,
+                          child: _SectionHeader(
+                            icon: Icons.bolt_rounded,
+                            title: 'Quick Action',
+                            textColor:
+                                isDark ? AppColors.gray50 : AppColors.gray950,
+                          ),
                         ),
                         const SizedBox(height: 16),
-                        const _QuickActionRow(),
+                        const StaggeredFadeSlide(
+                          index: 6,
+                          child: _QuickActionRow(),
+                        ),
                       ],
                     ),
                   ),
@@ -219,27 +263,33 @@ class _SectionHeader extends StatelessWidget {
 // Your Finance Card (Figma node 14:100)
 // ============================================
 
-class _YourFinanceCard extends StatelessWidget {
+class _YourFinanceCard extends StatefulWidget {
   final VoidCallback onTap;
 
   const _YourFinanceCard({required this.onTap});
 
   @override
+  State<_YourFinanceCard> createState() => _YourFinanceCardState();
+}
+
+class _YourFinanceCardState extends State<_YourFinanceCard> {
+  int _insightIndex = 0;
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final amountFormat = NumberFormat('#,##0.00');
 
     return Consumer<FinanceProvider>(
       builder: (context, finance, _) {
-        final monthlyExpenses = amountFormat.format(finance.monthlyTotal);
-        final toPay = amountFormat.format(finance.totalToPay);
-        final insightMessage = _buildInsightMessage(finance);
+        final insights = FinanceInsightAnalyzer.analyze(finance.allExpenses);
+        final safeIndex = _insightIndex % insights.length;
+        final activeInsight = insights[safeIndex];
 
-        return Material(
-          color: isDark ? const Color(0xFF1D2238) : AppColors.financeCardBg,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            onTap: onTap,
+        return TapScale(
+          pressedScale: 0.98,
+          onTap: widget.onTap,
+          child: Material(
+            color: isDark ? const Color(0xFF1D2238) : AppColors.financeCardBg,
             borderRadius: BorderRadius.circular(16),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -282,7 +332,7 @@ class _YourFinanceCard extends StatelessWidget {
                       Expanded(
                         child: _FinanceMetric(
                           label: 'Monthly Expenses',
-                          value: monthlyExpenses,
+                          amount: finance.monthlyTotal,
                           currency: 'LKR',
                           isDark: isDark,
                         ),
@@ -291,7 +341,7 @@ class _YourFinanceCard extends StatelessWidget {
                       Expanded(
                         child: _FinanceMetric(
                           label: 'To Pay',
-                          value: toPay,
+                          amount: finance.totalToPay,
                           currency: 'LKR',
                           isDark: isDark,
                         ),
@@ -300,38 +350,115 @@ class _YourFinanceCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 18),
 
-                  // Inner Indigo Insight Banner (Figma node 14:101)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.indigo,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.auto_graph_rounded,
-                          color: AppColors.white,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            insightMessage,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w400,
-                              height: 16 / 12,
-                              color: AppColors.white,
-                            ),
+                  // Dynamic Multi-Color Insight Banner (tap to cycle if multiple insights)
+                  GestureDetector(
+                    onTap: insights.length > 1
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _insightIndex =
+                                  (_insightIndex + 1) % insights.length;
+                            });
+                          }
+                        : null,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutCubic,
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: activeInsight.backgroundColor,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: activeInsight.backgroundColor
+                                .withValues(alpha: 0.28),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 260),
+                                transitionBuilder: (child, anim) =>
+                                    ScaleTransition(
+                                  scale: CurvedAnimation(
+                                    parent: anim,
+                                    curve: Curves.easeOutBack,
+                                  ),
+                                  child: FadeTransition(
+                                    opacity: anim,
+                                    child: child,
+                                  ),
+                                ),
+                                child: Icon(
+                                  activeInsight.icon,
+                                  key: ValueKey(activeInsight.id),
+                                  color: AppColors.white,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 260),
+                                  transitionBuilder: (child, anim) =>
+                                      FadeTransition(
+                                    opacity: anim,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: const Offset(0, 0.15),
+                                        end: Offset.zero,
+                                      ).animate(anim),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    activeInsight.message,
+                                    key: ValueKey(activeInsight.id),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      height: 16 / 12,
+                                      color: AppColors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (insights.length > 1) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(insights.length, (i) {
+                                final isCurrent = i == safeIndex;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 220),
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 3),
+                                  width: isCurrent ? 16 : 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.white.withValues(
+                                        alpha: isCurrent ? 0.95 : 0.4),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -342,29 +469,17 @@ class _YourFinanceCard extends StatelessWidget {
       },
     );
   }
-
-  String _buildInsightMessage(FinanceProvider finance) {
-    final pendingCount = finance.pendingPayments.length;
-    if (pendingCount > 0 && finance.totalToPay > 0) {
-      final formatted = NumberFormat('#,##0.00').format(finance.totalToPay);
-      return 'You have $pendingCount pending ${pendingCount == 1 ? 'payment' : 'payments'} totaling LKR $formatted due soon.';
-    }
-    if (finance.monthlyTotal > 0) {
-      return 'All bills are settled! Keep tracking your expenses to stay on budget.';
-    }
-    return "You're on track to save 12% more than last month. Keep it up!";
-  }
 }
 
 class _FinanceMetric extends StatelessWidget {
   final String label;
-  final String value;
+  final double amount;
   final String currency;
   final bool isDark;
 
   const _FinanceMetric({
     required this.label,
-    required this.value,
+    required this.amount,
     required this.currency,
     required this.isDark,
   });
@@ -383,10 +498,8 @@ class _FinanceMetric extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        AnimatedCurrencyText(
+          value: amount,
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
@@ -424,62 +537,71 @@ class _OverviewSection extends StatelessWidget {
     return Column(
       children: [
         // Task card
-        Consumer<TaskProvider>(
-          builder: (context, taskProvider, _) {
-            return _OverviewTile(
-              title: 'Task',
-              subtitle: '${taskProvider.totalTasks} Total',
-              badgeText: '${taskProvider.pendingTasks} Pending',
-              icon: Icons.assignment_outlined,
-              cardColor:
-                  isDark ? const Color(0xFF1A2540) : AppColors.blue100,
-              accentColor:
-                  isDark ? const Color(0xFF60A5FA) : AppColors.blue600,
-              badgeBgColor:
-                  isDark ? const Color(0xFF263B66) : AppColors.blue300,
-              onTap: () => onNavigateTab(2),
-            );
-          },
+        StaggeredFadeSlide(
+          index: 2,
+          child: Consumer<TaskProvider>(
+            builder: (context, taskProvider, _) {
+              return _OverviewTile(
+                title: 'Task',
+                subtitle: '${taskProvider.totalTasks} Total',
+                badgeText: '${taskProvider.pendingTasks} Pending',
+                icon: Icons.assignment_outlined,
+                cardColor:
+                    isDark ? const Color(0xFF1A2540) : AppColors.blue100,
+                accentColor:
+                    isDark ? const Color(0xFF60A5FA) : AppColors.blue600,
+                badgeBgColor:
+                    isDark ? const Color(0xFF263B66) : AppColors.blue300,
+                onTap: () => onNavigateTab(2),
+              );
+            },
+          ),
         ),
         const SizedBox(height: 14),
 
         // Grocery card
-        Consumer<GroceryProvider>(
-          builder: (context, groceryProvider, _) {
-            final remaining =
-                groceryProvider.pendingItems + groceryProvider.inCartItems;
-            return _OverviewTile(
-              title: 'Grocery',
-              subtitle: '${groceryProvider.totalItems} Total',
-              badgeText: '$remaining Remaining',
-              icon: Icons.shopping_cart_outlined,
-              cardColor:
-                  isDark ? const Color(0xFF132E24) : AppColors.groceryCardBg,
-              accentColor: AppColors.green500,
-              badgeBgColor:
-                  isDark ? const Color(0xFF1A4735) : AppColors.green200,
-              onTap: () => onNavigateTab(3),
-            );
-          },
+        StaggeredFadeSlide(
+          index: 3,
+          child: Consumer<GroceryProvider>(
+            builder: (context, groceryProvider, _) {
+              final remaining =
+                  groceryProvider.pendingItems + groceryProvider.inCartItems;
+              return _OverviewTile(
+                title: 'Grocery',
+                subtitle: '${groceryProvider.totalItems} Total',
+                badgeText: '$remaining Remaining',
+                icon: Icons.shopping_cart_outlined,
+                cardColor:
+                    isDark ? const Color(0xFF132E24) : AppColors.groceryCardBg,
+                accentColor: AppColors.green500,
+                badgeBgColor:
+                    isDark ? const Color(0xFF1A4735) : AppColors.green200,
+                onTap: () => onNavigateTab(3),
+              );
+            },
+          ),
         ),
         const SizedBox(height: 14),
 
         // Wishlist card
-        Consumer<WishlistProvider>(
-          builder: (context, wishlistProvider, _) {
-            return _OverviewTile(
-              title: 'Wishlist',
-              subtitle: '${wishlistProvider.totalItems} Total',
-              badgeText: '${wishlistProvider.pendingItems} Remaining',
-              icon: Icons.favorite_border_rounded,
-              cardColor:
-                  isDark ? const Color(0xFF331B29) : AppColors.pink50,
-              accentColor: AppColors.pink500,
-              badgeBgColor:
-                  isDark ? const Color(0xFF52253E) : AppColors.pink100,
-              onTap: () => onNavigateTab(4),
-            );
-          },
+        StaggeredFadeSlide(
+          index: 4,
+          child: Consumer<WishlistProvider>(
+            builder: (context, wishlistProvider, _) {
+              return _OverviewTile(
+                title: 'Wishlist',
+                subtitle: '${wishlistProvider.totalItems} Total',
+                badgeText: '${wishlistProvider.pendingItems} Remaining',
+                icon: Icons.favorite_border_rounded,
+                cardColor:
+                    isDark ? const Color(0xFF331B29) : AppColors.pink50,
+                accentColor: AppColors.pink500,
+                badgeBgColor:
+                    isDark ? const Color(0xFF52253E) : AppColors.pink100,
+                onTap: () => onNavigateTab(4),
+              );
+            },
+          ),
         ),
       ],
     );
@@ -511,11 +633,11 @@ class _OverviewTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
+    return TapScale(
+      pressedScale: 0.97,
+      onTap: onTap,
+      child: Material(
+        color: cardColor,
         borderRadius: BorderRadius.circular(12),
         child: Container(
           height: 64,

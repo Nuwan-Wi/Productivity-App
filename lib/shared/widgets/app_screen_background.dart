@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
 
 /// Shared background wrapper matching the Figma pastel mesh backdrop (`#F9FAFB` + 10% mesh).
@@ -34,31 +35,86 @@ class AppScreenBackground extends StatelessWidget {
   }
 }
 
-/// Shared floating `+` action button positioned above the floating pill bottom nav.
-class AppFloatingAddButton extends StatelessWidget {
+/// Shared floating `+` action button with spring entrance and tactile press bounce.
+class AppFloatingAddButton extends StatefulWidget {
   final VoidCallback onPressed;
 
   const AppFloatingAddButton({super.key, required this.onPressed});
 
   @override
+  State<AppFloatingAddButton> createState() => _AppFloatingAddButtonState();
+}
+
+class _AppFloatingAddButtonState extends State<AppFloatingAddButton>
+    with SingleTickerProviderStateMixin {
+  bool _pressed = false;
+  late final AnimationController _appearController;
+  late final Animation<double> _appearScale;
+
+  @override
+  void initState() {
+    super.initState();
+    _appearController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+    _appearScale = CurvedAnimation(
+      parent: _appearController,
+      curve: Curves.easeOutBack,
+    );
+    _appearController.forward();
+  }
+
+  @override
+  void dispose() {
+    _appearController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 84),
-      child: SizedBox(
-        width: 56,
-        height: 56,
-        child: Material(
-          color: AppColors.indigo,
-          borderRadius: BorderRadius.circular(16),
-          elevation: 6,
-          shadowColor: AppColors.indigoDark.withValues(alpha: 0.45),
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: BorderRadius.circular(16),
-            child: const Icon(
-              Icons.add_rounded,
-              color: AppColors.white,
-              size: 28,
+      padding: EdgeInsets.only(bottom: 92 + bottomInset, right: 2),
+      child: ScaleTransition(
+        scale: _appearScale,
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            widget.onPressed();
+          },
+          child: AnimatedScale(
+            scale: _pressed ? 0.90 : 1.0,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            child: AnimatedRotation(
+              turns: _pressed ? 0.125 : 0.0,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: AppColors.indigo,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.indigoDark.withValues(alpha: 0.42),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.add_rounded,
+                  color: AppColors.white,
+                  size: 28,
+                ),
+              ),
             ),
           ),
         ),

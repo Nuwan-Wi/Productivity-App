@@ -9,6 +9,7 @@ import '../../../features/grocery/presentation/providers/grocery_provider.dart';
 import '../../../features/sync/presentation/screens/sync_setup_screen.dart';
 import '../../../features/tasks/presentation/providers/task_provider.dart';
 import '../../../features/wishlist/presentation/providers/wishlist_provider.dart';
+import '../../../shared/widgets/app_animations.dart';
 import '../../../shared/widgets/app_screen_background.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../../../shared/widgets/user_avatar.dart';
@@ -37,19 +38,31 @@ class SettingsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Sync Status Hero Card
-                      const _SyncHeroCard(),
+                      const StaggeredFadeSlide(
+                        index: 0,
+                        child: _SyncHeroCard(),
+                      ),
                       const SizedBox(height: 24),
 
                       // Your Profile
-                      const _SettingsSectionLabel('Your Profile'),
-                      _SettingsCard(
-                        child: _SettingsRow(
-                          leading: const UserAvatar(size: 40, borderWidth: 1.2),
-                          title: 'Edit Profile',
-                          subtitle: 'Edit your personal data',
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.editProfile,
+                      const StaggeredFadeSlide(
+                        index: 1,
+                        child: _SettingsSectionLabel('Your Profile'),
+                      ),
+                      StaggeredFadeSlide(
+                        index: 1,
+                        child: _SettingsCard(
+                          child: _SettingsRow(
+                            leading: const Hero(
+                              tag: 'settings-profile-avatar',
+                              child: UserAvatar(size: 40, borderWidth: 1.2),
+                            ),
+                            title: 'Edit Profile',
+                            subtitle: 'Edit your personal data',
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.editProfile,
+                            ),
                           ),
                         ),
                       ),

@@ -34,25 +34,50 @@ class AppRoutes {
   }) {
     return PageRouteBuilder(
       settings: settings,
-      transitionDuration: const Duration(milliseconds: 280),
-      reverseTransitionDuration: const Duration(milliseconds: 220),
+      transitionDuration: Duration(milliseconds: slideUp ? 350 : 320),
+      reverseTransitionDuration: const Duration(milliseconds: 260),
       pageBuilder: (context, animation, secondaryAnimation) => page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
+        final primaryCurved = CurvedAnimation(
           parent: animation,
-          curve: Curves.easeOutCubic,
+          curve: Curves.easeOutQuart,
           reverseCurve: Curves.easeInCubic,
         );
-        final beginOffset =
-            slideUp ? const Offset(0, 0.06) : const Offset(0.06, 0);
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: beginOffset,
-              end: Offset.zero,
-            ).animate(curved),
-            child: child,
+        final secondaryCurved = CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: Curves.easeOutQuart,
+          reverseCurve: Curves.easeInCubic,
+        );
+
+        final enterOffset =
+            slideUp ? const Offset(0, 0.14) : const Offset(0.18, 0);
+        final exitParallax = Tween<Offset>(
+          begin: Offset.zero,
+          end: slideUp ? Offset.zero : const Offset(-0.06, 0),
+        ).animate(secondaryCurved);
+
+        return SlideTransition(
+          position: exitParallax,
+          child: FadeTransition(
+            opacity: Tween<double>(begin: 0.0, end: 1.0).animate(
+              CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.0, 0.75, curve: Curves.easeOut),
+              ),
+            ),
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: enterOffset,
+                end: Offset.zero,
+              ).animate(primaryCurved),
+              child: ScaleTransition(
+                scale: Tween<double>(
+                  begin: slideUp ? 0.96 : 0.985,
+                  end: 1.0,
+                ).animate(primaryCurved),
+                child: child,
+              ),
+            ),
           ),
         );
       },

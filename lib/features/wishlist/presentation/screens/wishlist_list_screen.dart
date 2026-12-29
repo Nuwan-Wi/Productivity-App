@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../../shared/widgets/app_animations.dart';
 import '../../../../shared/widgets/app_screen_background.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../home/presentation/widgets/fixed_dashboard_header.dart';
@@ -182,12 +183,27 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
                     return RefreshIndicator(
                       color: AppColors.indigo,
                       onRefresh: provider.loadItems,
-                      child: SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 130),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final bottomInset =
+                              MediaQuery.of(context).padding.bottom;
+                          return SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.fromLTRB(
+                              20,
+                              4,
+                              20,
+                              104 + bottomInset,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight -
+                                    (108 + bottomInset),
+                              ),
+                              child: IntrinsicHeight(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                             // 3 Stat Cards
                             Row(
                               children: [
@@ -305,39 +321,45 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
                             ),
                             const SizedBox(height: 14),
 
-                            ...visible.map(
-                              (item) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: _FigmaWishlistCard(
-                                  item: item,
-                                  onToggle: () =>
-                                      provider.togglePurchased(item.id),
-                                  onTap: () => _navigateToForm(item),
-                                  onDelete: () => _confirmDelete(item.id),
-                                  onOpenLink: (item.link != null &&
-                                          item.link!.trim().isNotEmpty)
-                                      ? () => _openLink(item.link!)
-                                      : null,
+                            ...List.generate(visible.length, (i) {
+                              final item = visible[i];
+                              return StaggeredFadeSlide(
+                                index: i,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _FigmaWishlistCard(
+                                    item: item,
+                                    onToggle: () =>
+                                        provider.togglePurchased(item.id),
+                                    onTap: () => _navigateToForm(item),
+                                    onDelete: () => _confirmDelete(item.id),
+                                    onOpenLink: (item.link != null &&
+                                            item.link!.trim().isNotEmpty)
+                                        ? () => _openLink(item.link!)
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                            ),
+                              );
+                            }),
 
-                            const SizedBox(height: 8),
+                            const Spacer(),
+                            const SizedBox(height: 16),
 
-                            // Add more items prompt card (from Figma)
-                            GestureDetector(
+                            // Add more items prompt card pinned just above bottom navigation
+                            TapScale(
+                              pressedScale: 0.98,
                               onTap: () => _navigateToForm(null),
                               child: Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 28,
+                                  vertical: 22,
                                   horizontal: 24,
                                 ),
                                 decoration: BoxDecoration(
                                   color: isDark
                                       ? AppColors.gray875
-                                          .withValues(alpha: 0.6)
-                                      : AppColors.white.withValues(alpha: 0.7),
+                                          .withValues(alpha: 0.65)
+                                      : AppColors.white.withValues(alpha: 0.78),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
                                     color: isDark
@@ -349,23 +371,23 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
                                 child: Column(
                                   children: [
                                     Container(
-                                      width: 44,
-                                      height: 44,
+                                      width: 40,
+                                      height: 40,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         border: Border.all(
                                           color: AppColors.gray200,
-                                          width: 2.5,
+                                          width: 2.2,
                                         ),
                                       ),
                                       alignment: Alignment.center,
                                       child: const Icon(
                                         Icons.add_rounded,
-                                        size: 24,
+                                        size: 22,
                                         color: AppColors.gray300,
                                       ),
                                     ),
-                                    const SizedBox(height: 14),
+                                    const SizedBox(height: 10),
                                     Text(
                                       'Add more items to your wishlist to keep\ntrack of your goals.',
                                       textAlign: TextAlign.center,
@@ -381,8 +403,12 @@ class _WishlistListScreenState extends State<WishlistListScreen> {
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     );
                   },
@@ -460,8 +486,8 @@ class _WishlistStatCard extends StatelessWidget {
               child: Icon(icon, size: 20, color: iconColor),
             ),
             const SizedBox(height: 10),
-            Text(
-              '$count',
+            AnimatedIntCount(
+              value: count,
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,

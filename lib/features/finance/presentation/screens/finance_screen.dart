@@ -5,8 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../../shared/widgets/app_animations.dart';
 import '../../../../shared/widgets/app_screen_background.dart';
-import '../../../../shared/widgets/user_avatar.dart';
 import '../../../home/presentation/widgets/fixed_dashboard_header.dart';
 import '../../domain/entities/expense.dart';
 import '../providers/finance_provider.dart';
@@ -96,43 +96,24 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 title: _activeTab == 0 ? 'Finance' : 'Finance Manager',
               ),
 
-              // Segmented toggle (Expenses | To Pay)
+              // Sliding pill segmented toggle (Expenses | To Pay)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: Container(
-                  height: 46,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.gray875 : AppColors.indigoLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? AppColors.gray700 : AppColors.gray100,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _SegmentButton(
-                          label: 'Expenses',
-                          isActive: _activeTab == 0,
-                          onTap: () => setState(() {
-                            _activeTab = 0;
-                            _showAllTransactions = false;
-                          }),
-                        ),
-                      ),
-                      Expanded(
-                        child: _SegmentButton(
-                          label: 'To Pay',
-                          isActive: _activeTab == 1,
-                          onTap: () => setState(() {
-                            _activeTab = 1;
-                            _showAllTransactions = false;
-                          }),
-                        ),
-                      ),
-                    ],
-                  ),
+                child: SlidingSegmentedControl(
+                  leftLabel: 'Expenses',
+                  rightLabel: 'To Pay',
+                  selectedIndex: _activeTab,
+                  trackColor:
+                      isDark ? AppColors.gray875 : AppColors.indigoLight,
+                  borderColor: isDark ? AppColors.gray700 : AppColors.gray100,
+                  activeColor: AppColors.indigo,
+                  activeTextColor: AppColors.white,
+                  inactiveTextColor:
+                      isDark ? AppColors.gray300 : AppColors.gray700,
+                  onChanged: (idx) => setState(() {
+                    _activeTab = idx;
+                    _showAllTransactions = false;
+                  }),
                 ),
               ),
 
@@ -161,23 +142,44 @@ class _FinanceScreenState extends State<FinanceScreen> {
                     return RefreshIndicator(
                       color: AppColors.indigo,
                       onRefresh: provider.loadExpenses,
-                      child: SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 130),
-                        child: Column(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        switchInCurve: Curves.easeOutQuart,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, anim) {
+                          final isToPayKey = child.key == const ValueKey(1);
+                          return FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: Offset(isToPayKey ? 0.06 : -0.06, 0),
+                                end: Offset.zero,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: SingleChildScrollView(
+                          key: ValueKey(_activeTab),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 150),
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Monthly Summary Hero Card
-                            _FinanceHeroCard(
-                              title: isToPay
-                                  ? 'Need To Pay This Month'
-                                  : 'This Month Expenses',
-                              amount: isToPay
-                                  ? provider.totalToPay
-                                  : provider.monthlyTotal,
-                              selectedMonth: provider.selectedMonth,
-                              isToPay: isToPay,
-                              onPickMonth: _showMonthPicker,
+                            StaggeredFadeSlide(
+                              index: 0,
+                              child: _FinanceHeroCard(
+                                title: isToPay
+                                    ? 'Need To Pay This Month'
+                                    : 'This Month Expenses',
+                                amount: isToPay
+                                    ? provider.totalToPay
+                                    : provider.monthlyTotal,
+                                selectedMonth: provider.selectedMonth,
+                                isToPay: isToPay,
+                                onPickMonth: _showMonthPicker,
+                              ),
                             ),
                             const SizedBox(height: 24),
 
@@ -235,21 +237,26 @@ class _FinanceScreenState extends State<FinanceScreen> {
                             if (visibleList.isEmpty)
                               _EmptyTransactionsCard(isToPay: isToPay)
                             else
-                              ...visibleList.map(
-                                (expense) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _FigmaExpenseCard(
-                                    expense: expense,
-                                    onTap: () => _navigateToForm(expense),
-                                    onDelete: () => _confirmDelete(expense.id),
-                                    onMarkPaid:
-                                        expense.status != PaymentStatus.paid
-                                            ? () => provider
-                                                .markAsPaid(expense.id)
-                                            : null,
+                              ...List.generate(visibleList.length, (i) {
+                                final expense = visibleList[i];
+                                return StaggeredFadeSlide(
+                                  index: i + 1,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: _FigmaExpenseCard(
+                                      expense: expense,
+                                      onTap: () => _navigateToForm(expense),
+                                      onDelete: () =>
+                                          _confirmDelete(expense.id),
+                                      onMarkPaid:
+                                          expense.status != PaymentStatus.paid
+                                              ? () => provider
+                                                  .markAsPaid(expense.id)
+                                              : null,
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                              }),
 
                             const SizedBox(height: 20),
 
@@ -284,54 +291,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           ],
                         ),
                       ),
+                      ),
                     );
                   },
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SegmentButton extends StatelessWidget {
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _SegmentButton({
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return TapScale(
-      pressedScale: 0.96,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isActive ? AppColors.indigo : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 200),
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: isActive
-                ? AppColors.white
-                : (isDark ? AppColors.gray300 : AppColors.gray700),
-          ),
-          child: Text(label),
         ),
       ),
     );
@@ -362,7 +328,6 @@ class _FinanceHeroCard extends StatelessWidget {
         : (isDark ? const Color(0xFF1A2540) : AppColors.blue100);
     final iconColor = isToPay ? AppColors.red700 : AppColors.blue700;
     final monthText = DateFormat('MMM yyyy').format(selectedMonth);
-    final formattedAmount = NumberFormat('#,##0').format(amount);
 
     return Container(
       decoration: BoxDecoration(
@@ -381,7 +346,11 @@ class _FinanceHeroCard extends StatelessWidget {
         child: IntrinsicHeight(
           child: Row(
             children: [
-              Container(width: 4, color: stripeColor),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                width: 4,
+                color: stripeColor,
+              ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
@@ -403,8 +372,9 @@ class _FinanceHeroCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 6),
-                            Text(
-                              formattedAmount,
+                            AnimatedCurrencyText(
+                              value: amount,
+                              pattern: '#,##0',
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
@@ -818,45 +788,52 @@ class _SpendingCategoryDonutCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // Donut ring
+          // Animated donut ring
           SizedBox(
             width: 140,
             height: 140,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CustomPaint(
-                  size: const Size(140, 140),
-                  painter: _DonutRingPainter(
-                    values: displayEntries.map((e) => e.value).toList(),
-                    colors: _palette,
-                    trackColor: isDark ? AppColors.gray700 : AppColors.gray100,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 780),
+              curve: Curves.easeOutCubic,
+              builder: (context, progress, child) => Stack(
+                alignment: Alignment.center,
+                children: [
+                  CustomPaint(
+                    size: const Size(140, 140),
+                    painter: _DonutRingPainter(
+                      values: displayEntries.map((e) => e.value).toList(),
+                      colors: _palette,
+                      trackColor: isDark ? AppColors.gray700 : AppColors.gray100,
+                      progress: progress,
+                    ),
                   ),
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'TOTAL',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.6,
-                        color: isDark ? AppColors.gray400 : AppColors.gray500,
-                      ),
+                  child!,
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'TOTAL',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.6,
+                      color: isDark ? AppColors.gray400 : AppColors.gray500,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      totalLabel,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppColors.gray50 : AppColors.gray850,
-                      ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    totalLabel,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? AppColors.gray50 : AppColors.gray850,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -915,11 +892,13 @@ class _DonutRingPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
   final Color trackColor;
+  final double progress;
 
   _DonutRingPainter({
     required this.values,
     required this.colors,
     required this.trackColor,
+    required this.progress,
   });
 
   @override
@@ -941,7 +920,7 @@ class _DonutRingPainter extends CustomPainter {
     for (int i = 0; i < values.length; i++) {
       final val = values[i];
       if (val <= 0) continue;
-      final sweep = (val / total) * 2 * math.pi;
+      final sweep = (val / total) * 2 * math.pi * progress;
       final paint = Paint()
         ..color = colors[i % colors.length]
         ..style = PaintingStyle.stroke
@@ -954,5 +933,7 @@ class _DonutRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DonutRingPainter oldDelegate) =>
-      oldDelegate.values != values || oldDelegate.trackColor != trackColor;
+      oldDelegate.values != values ||
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.progress != progress;
 }

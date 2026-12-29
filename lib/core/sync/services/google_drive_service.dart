@@ -10,18 +10,27 @@ class GoogleDriveService {
   
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [
+      'email',
+      'profile',
       'https://www.googleapis.com/auth/drive.appdata',
     ],
   );
 
   drive.DriveApi? _driveApi;
   GoogleSignInAccount? _currentUser;
+  String? _lastError;
+
+  String? get lastError => _lastError;
 
   // Sign in with Google
   Future<bool> signIn() async {
+    _lastError = null;
     try {
       final account = await _googleSignIn.signIn();
-      if (account == null) return false;
+      if (account == null) {
+        _lastError = 'Sign-in cancelled';
+        return false;
+      }
 
       _currentUser = account;
       final authHeaders = await account.authHeaders;
@@ -30,6 +39,7 @@ class GoogleDriveService {
 
       return true;
     } catch (e) {
+      _lastError = e.toString();
       print('Error signing in: $e');
       return false;
     }

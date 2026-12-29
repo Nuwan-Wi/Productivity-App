@@ -105,7 +105,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         Center(
                           child: Column(
                             children: [
-                              const UserAvatar(size: 96, borderWidth: 2),
+                              const Hero(
+                                tag: 'settings-profile-avatar',
+                                child: UserAvatar(size: 96, borderWidth: 2),
+                              ),
                               const SizedBox(height: 12),
                               GestureDetector(
                                 onTap: () {

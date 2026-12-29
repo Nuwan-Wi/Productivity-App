@@ -3,6 +3,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../../shared/widgets/app_animations.dart';
 import '../../../../shared/widgets/app_screen_background.dart';
 import '../../../../shared/widgets/user_avatar.dart';
 import '../../../home/presentation/widgets/fixed_dashboard_header.dart';
@@ -333,24 +334,28 @@ class _GroceryListScreenState extends State<GroceryListScreen> {
                                 ),
                               )
                             else
-                              ...visible.map(
-                                (item) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _FigmaGroceryCard(
-                                    item: item,
-                                    onToggle: () {
-                                      final nextStatus =
-                                          item.status == GroceryStatus.purchased
-                                              ? GroceryStatus.pending
-                                              : GroceryStatus.purchased;
-                                      provider.updateStatus(
-                                          item.id, nextStatus);
-                                    },
-                                    onTap: () => _navigateToForm(item),
-                                    onDelete: () => _confirmDelete(item.id),
+                              ...List.generate(visible.length, (i) {
+                                final item = visible[i];
+                                return StaggeredFadeSlide(
+                                  index: i,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: _FigmaGroceryCard(
+                                      item: item,
+                                      onToggle: () {
+                                        final nextStatus = item.status ==
+                                                GroceryStatus.purchased
+                                            ? GroceryStatus.pending
+                                            : GroceryStatus.purchased;
+                                        provider.updateStatus(
+                                            item.id, nextStatus);
+                                      },
+                                      onTap: () => _navigateToForm(item),
+                                      onDelete: () => _confirmDelete(item.id),
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                              }),
                           ],
                         ),
                       ),
@@ -430,8 +435,8 @@ class _GroceryStatCard extends StatelessWidget {
               child: Icon(icon, size: 20, color: iconColor),
             ),
             const SizedBox(height: 10),
-            Text(
-              '$count',
+            AnimatedIntCount(
+              value: count,
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,

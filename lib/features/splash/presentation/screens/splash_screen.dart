@@ -65,13 +65,15 @@ class _SplashScreenState extends State<SplashScreen>
       if (success) {
         Navigator.pushReplacementNamed(context, AppRoutes.home);
       } else {
+        final err = syncManager.lastSignInError;
         setState(() => _isSigningIn = false);
+        final message = (err != null && err.contains('ApiException: 10'))
+            ? 'Google Sign-In needs Android OAuth SHA-1 setup in Google Cloud. Tap "Continue without signing in" to enter.'
+            : (err != null && err != 'Sign-in cancelled')
+                ? 'Google Sign-In failed: $err'
+                : 'Google sign-in was cancelled. You can retry or continue without signing in.';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Google sign-in was cancelled. You can retry or continue without signing in.',
-            ),
-          ),
+          SnackBar(content: Text(message)),
         );
       }
     } catch (_) {
@@ -196,84 +198,81 @@ class _SplashScreenState extends State<SplashScreen>
                           const SizedBox(height: 16),
                           TapScale(
                             onTap: _isSigningIn ? null : _handleGoogleSignIn,
-                            child: SizedBox(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
                               width: double.infinity,
                               height: 52,
-                              child: ElevatedButton(
-                                onPressed:
-                                    _isSigningIn ? null : _handleGoogleSignIn,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.indigoDark,
-                                  foregroundColor: AppColors.white,
-                                  disabledBackgroundColor: AppColors.indigoDark
-                                      .withValues(alpha: 0.7),
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                              decoration: BoxDecoration(
+                                color: _isSigningIn
+                                    ? AppColors.indigoDark
+                                        .withValues(alpha: 0.7)
+                                    : AppColors.indigoDark,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.indigoDark
+                                        .withValues(alpha: 0.28),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
                                   ),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16),
-                                ),
-                                child: _isSigningIn
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                          color: AppColors.white,
-                                        ),
-                                      )
-                                    : const Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          _GoogleGlyph(size: 20),
-                                          SizedBox(width: 12),
-                                          Text(
-                                            'Sign in with Google',
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.white,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                ],
                               ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              alignment: Alignment.center,
+                              child: _isSigningIn
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: AppColors.white,
+                                      ),
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        _GoogleGlyph(size: 20),
+                                        SizedBox(width: 12),
+                                        Text(
+                                          'Sign in with Google',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                             ),
                           ),
                           const SizedBox(height: 12),
                           TapScale(
                             onTap: _isSigningIn ? null : _continueWithoutLogin,
-                            child: SizedBox(
+                            child: Container(
                               width: double.infinity,
                               height: 46,
-                              child: OutlinedButton(
-                                onPressed: _isSigningIn
-                                    ? null
-                                    : _continueWithoutLogin,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: isDark
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? AppColors.gray875.withValues(alpha: 0.75)
+                                    : AppColors.white.withValues(alpha: 0.88),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isDark
+                                      ? AppColors.gray700
+                                      : AppColors.gray175,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Continue without signing in',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
                                       ? AppColors.gray200
                                       : AppColors.gray700,
-                                  side: BorderSide(
-                                    color: isDark
-                                        ? AppColors.gray700
-                                        : AppColors.gray175,
-                                  ),
-                                  backgroundColor: isDark
-                                      ? AppColors.gray875.withValues(alpha: 0.7)
-                                      : AppColors.white.withValues(alpha: 0.85),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Continue without signing in',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
                                 ),
                               ),
                             ),
@@ -305,43 +304,84 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-class _BrandEmblem extends StatelessWidget {
+class _BrandEmblem extends StatefulWidget {
   const _BrandEmblem();
 
   @override
+  State<_BrandEmblem> createState() => _BrandEmblemState();
+}
+
+class _BrandEmblemState extends State<_BrandEmblem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _floatController;
+  late final Animation<double> _floatY;
+
+  @override
+  void initState() {
+    super.initState();
+    _floatController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    )..repeat(reverse: true);
+    _floatY = Tween<double>(begin: -5, end: 5).animate(
+      CurvedAnimation(parent: _floatController, curve: Curves.easeInOutSine),
+    );
+  }
+
+  @override
+  void dispose() {
+    _floatController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 80,
-      height: 80,
-      decoration: BoxDecoration(
-        color: AppColors.blue300,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: AppColors.indigo,
-          width: 2,
-        ),
+    return AnimatedBuilder(
+      animation: _floatY,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, _floatY.value),
+        child: child,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _emblemSquare(filled: true),
-              const SizedBox(width: 4),
-              _emblemSquare(filled: true),
-            ],
+      child: Container(
+        width: 80,
+        height: 80,
+        decoration: BoxDecoration(
+          color: AppColors.blue300,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: AppColors.indigo,
+            width: 2,
           ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _emblemSquare(filled: true),
-              const SizedBox(width: 4),
-              _emblemSquare(filled: false),
-            ],
-          ),
-        ],
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.indigo.withValues(alpha: 0.22),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _emblemSquare(filled: true),
+                const SizedBox(width: 4),
+                _emblemSquare(filled: true),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _emblemSquare(filled: true),
+                const SizedBox(width: 4),
+                _emblemSquare(filled: false),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

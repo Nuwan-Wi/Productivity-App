@@ -14,6 +14,7 @@ class FinanceProvider with ChangeNotifier {
   FinanceProvider(this._repository);
 
   List<Expense> get expenses => _filteredExpenses;
+  List<Expense> get allExpenses => List.unmodifiable(_expenses);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   DateTime get selectedMonth => _selectedMonth;
