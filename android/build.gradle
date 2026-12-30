@@ -10,6 +10,14 @@ subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
 subprojects {
+    plugins.withId("com.android.application") {
+        android.buildToolsVersion = "36.1.0"
+    }
+    plugins.withId("com.android.library") {
+        android.buildToolsVersion = "36.1.0"
+    }
+}
+subprojects {
     project.evaluationDependsOn(':app')
 }
 
