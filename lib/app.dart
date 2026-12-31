@@ -9,15 +9,15 @@ class ProductivityApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(
+    return Consumer<ThemeProvider>(
       builder: (context, themeProvider, _) {
         return MaterialApp(
-          title: 'Productivity App',
+          title: 'Productivity Manager',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          // themeMode: themeProvider?.themeMode,
-          initialRoute: AppRoutes.home,
+          themeMode: themeProvider.themeMode,
+          initialRoute: AppRoutes.splash,
           onGenerateRoute: AppRoutes.generateRoute,
         );
       },
